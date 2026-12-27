@@ -15,6 +15,10 @@ export default function App() {
   const [shop, setShop] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [demo, setDemo] = useState({ personas: [], payments: "stripe" });
+  const people = PEOPLE.filter(([id]) => demo.personas.includes(id));
+
+  useEffect(() => { api("/demo").then(setDemo).catch((e) => setError(e.message)); }, []);
 
   useEffect(() => { if (who) api("/me").then((m) => setShop(m.shop)).catch((e) => setError(e.message)); else setShop(null); }, [who]);
 
@@ -34,14 +38,14 @@ export default function App() {
         <h1>Support Resolution Desk</h1>
         <p>AI agents that finish the job: track, refund, cancel, return and exchange. Code sets the limits, and a person approves large refunds.</p>
         <div className="people">
-          {PEOPLE.map(([id, name, role]) => (
+          {people.map(([id, name, role]) => (
             <button key={id} onClick={() => signIn(id)} disabled={!!busy}>
               <b>{busy === id ? "Signing in…" : `Try as ${name}`}</b><span>{role}</span>
             </button>
           ))}
         </div>
         {error && <p className="error">{error}</p>}
-        <p className="stack">LangGraph · MCP · A2A · Redis (Valkey) · Amazon Bedrock · Stripe test mode</p>
+        <p className="stack">LangGraph · MCP · A2A · Redis (Valkey) · Amazon Bedrock · {demo.payments === "stripe" ? "Stripe test mode" : "pretend payments"}</p>
         <p className="stack">Demo only: invented shops and customers, no real money. <a href="https://github.com/yashprogrammer/support-resolution-desk">Source code</a></p>
       </main>
     );
@@ -54,7 +58,7 @@ export default function App() {
         <span>{shop?.name}{shop && who.user.role === "staff" ? ` · refunds up to $${shop.refund_limit_cents / 100} are automatic` : ""}</span>
         <div>
           <span>{who.user.name}</span>
-          {PEOPLE.filter(([id]) => id !== who.user.username).map(([id, name]) => (
+          {people.filter(([id]) => id !== who.user.username).map(([id, name]) => (
             <button key={id} className="link" onClick={() => signIn(id)}>{name}</button>
           ))}
           <button className="link" onClick={signOut}>Sign out</button>

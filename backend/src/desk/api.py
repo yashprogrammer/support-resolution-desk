@@ -1,5 +1,4 @@
 """The web API.  `python -m desk.api`"""
-import asyncio
 import contextlib
 import json
 import logging
@@ -71,12 +70,19 @@ async def health():
     return {"ok": True, "models": config.MODEL_MODE, "payments": config.PAYMENTS_MODE}
 
 
+@app.get("/api/demo")
+async def demo():
+    return {"personas": [p for p in auth.PERSONAS if p in config.DEMO_PERSONAS], "payments": config.PAYMENTS_MODE}
+
+
 @app.post("/api/demo-login")
 async def demo_login(body: Login, request: Request):
-    ip = (request.headers.get("x-forwarded-for") or request.client.host).split(",")[0].strip()
+    # The caller can write anything at the start of this header; CloudFront and the load balancer add to the end.
+    hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    ip = hops[-2] if len(hops) > 1 else (hops[0] if hops else request.client.host)
     if not await redisq.allow(f"login:{ip}", 30, 60):
         raise HTTPException(429, "Too many sign-ins. Wait a minute.")
-    if body.persona not in auth.PERSONAS:
+    if body.persona not in auth.PERSONAS or body.persona not in config.DEMO_PERSONAS:
         raise HTTPException(404, "No such demo user.")
     token = await auth.demo_login(body.persona)
     who = await auth.verify(token)

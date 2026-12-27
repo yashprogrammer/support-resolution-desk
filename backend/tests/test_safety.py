@@ -7,7 +7,6 @@ import uuid
 import httpx
 import pytest
 from conftest import ENV, ROOT, Person, psql
-
 from desk import mcp_client, rules, security
 
 

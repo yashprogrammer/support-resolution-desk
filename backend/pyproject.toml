@@ -41,3 +41,11 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["B008", "E501", "ASYNC230", "ASYNC109"]  # FastAPI defaults; long lines; a one-byte heartbeat file
+extend-safe-fixes = ["F401"]

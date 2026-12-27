@@ -47,6 +47,9 @@ def __getattr__(name: str) -> str:
     raise AttributeError(name)
 
 
+# Which "Try as ..." buttons exist. On AWS this is the list of Cognito users Terraform made.
+DEMO_PERSONAS = env("DEMO_PERSONAS", "maya,leo,sam,priya").split(",")
+
 TOOLS_URL = env("TOOLS_URL", "http://127.0.0.1:8201")
 PAYMENTS_URL = env("PAYMENTS_URL", "http://127.0.0.1:8202")
 REFUND_AGENT_URL = env("REFUND_AGENT_URL", "http://127.0.0.1:8203")

@@ -13,7 +13,6 @@ from psycopg_pool import AsyncConnectionPool
 
 from desk import a2a, config, db, events, guard, jobs, mcp_client, redisq, security, trace
 from desk.agents import graph as agent_graph
-from desk.rules import money
 
 log = logging.getLogger("desk")
 MAX_ATTEMPTS = 3
