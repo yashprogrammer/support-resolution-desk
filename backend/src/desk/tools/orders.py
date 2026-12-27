@@ -56,7 +56,8 @@ async def _propose(who, order: dict, kind: str, params: dict, summary: str, conn
     await conn.execute("INSERT INTO actions (id, shop_id, customer_id, conversation_id, order_id, kind, params, summary) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                        (action_id, who.shop, who.customer, who.conversation, order["id"], kind, db.Jsonb(params), summary))
     return {"proposal": {"id": action_id, "kind": kind, "order_id": order["id"], "summary": summary},
-            "next_step": "Nothing has changed yet. The customer must press Confirm on the card shown to them."}
+            "next_step": "Nothing has changed yet. In your answer first say what you found (for example that the courier "
+                         "reports the parcel lost), then ask the customer to check the card and press Confirm."}
 
 
 async def _items(conn, order: dict, skus: list[str] | None) -> tuple[list[dict], int]:

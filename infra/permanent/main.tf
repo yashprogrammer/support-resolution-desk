@@ -19,6 +19,8 @@ locals {
   name    = "desk"
   account = data.aws_caller_identity.me.account_id
   api_on  = var.alb_arn != ""
+  # Unhooking and deleting the private origin must be two applies: CloudFront refuses to delete one that is in use.
+  attached = local.api_on && var.attach
 }
 
 # ---------------------------------------------------------------- images and web files
@@ -94,7 +96,7 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   dynamic "origin" {
-    for_each = local.api_on ? [1] : []
+    for_each = local.attached ? [1] : []
     content {
       origin_id   = "api"
       domain_name = var.alb_dns
@@ -116,7 +118,7 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   dynamic "ordered_cache_behavior" {
-    for_each = local.api_on ? [1] : []
+    for_each = local.attached ? [1] : []
     content {
       path_pattern             = "/api/*"
       target_origin_id         = "api"

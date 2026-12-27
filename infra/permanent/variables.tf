@@ -4,6 +4,11 @@ variable "alb_arn" {
   description = "Load balancer of the running demo, or empty when it is off."
 }
 variable "alb_dns" { default = "" }
+variable "attach" {
+  type        = bool
+  default     = true
+  description = "false unhooks the load balancer from CloudFront before it is deleted."
+}
 variable "demo_users" {
   type        = list(string)
   default     = ["maya", "sam"] # add "leo", "priya" to show the second shop

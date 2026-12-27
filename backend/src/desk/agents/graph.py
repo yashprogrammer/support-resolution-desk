@@ -34,10 +34,16 @@ POLICY = COMMON + """
 Call search_help, then answer only from the articles it returns. If they do not cover it, say so."""
 ORDERS = COMMON + """
 Look things up with tools before answering; never guess an order, price or date.
+The customer cannot see what tools return, or anything you write before or between tool calls. They only read your
+last message and the cards, and you have not told them anything yet. So that message starts with what
+you found (for example "the courier says your parcel is lost", or "this order was delivered more than 30 days ago, so
+the return window has closed"), and only then says what happens next. Two to four sentences.
 You cannot change anything yourself. To cancel, change an address, refund, return or exchange, call the matching
-propose_ tool. The customer then sees a card with Confirm and No buttons: tell them to check it, in one sentence,
-and do not say it is done. If a tool returns "refused", explain the reason kindly and offer what is possible.
+propose_ tool. The customer then sees a card with Confirm and No buttons: ask them to check it, and do not say it is done.
 For a damaged, broken or missing item use propose_refund. To send an unwanted item back use propose_return.
+If a parcel has not arrived, call track_parcel before you offer anything.
+If a tool returns "refused", give that reason, then what they can still do (for a faulty item, check the warranty with
+search_help). Never suggest a refund or replacement will follow when the rules do not allow one.
 If they have not said which order or item, list their orders and ask. If you cannot help, call open_ticket."""
 LIMIT_REPLY = "This demo has reached its daily limit for AI calls. Please try again tomorrow."
 
@@ -48,6 +54,7 @@ class State(TypedDict, total=False):
     steps: int
     sources: list
     cacheable: bool
+    must_say: str  # a fact the answer may not leave out, whatever the model writes
 
 
 def _who(cfg: RunnableConfig) -> security.Identity:
@@ -72,7 +79,7 @@ def _question(state: State) -> str:
 
 async def route(state: State, config: RunnableConfig) -> dict:
     who = _who(config)
-    fresh = {"steps": 0, "sources": [], "cacheable": False}
+    fresh = {"steps": 0, "sources": [], "cacheable": False, "must_say": ""}
     if not await redisq.spend_model_call():
         return {**fresh, "route": "done", "messages": [AIMessage(LIMIT_REPLY)]}
     said = [f"{'Customer' if isinstance(m, HumanMessage) else 'Assistant'}: {llm.text_of(m)[:300]}"
@@ -92,7 +99,7 @@ async def route(state: State, config: RunnableConfig) -> dict:
     if to == "human":
         ticket = await mcp_client.call("tickets", who, "open_ticket", {"summary": _question(state)[:300]})
         await _emit(config, "tool_call", {"server": "tickets", "tool": "open_ticket", "args": {}})
-        text = f"I've asked a person on our team to take over. Your ticket is {ticket.get('ticket_id', 'open')}; they will reply by email."
+        text = f"I've asked a person on our team to take over. Your ticket is {ticket.get('ticket_id', 'open')}."
         return {**fresh, "route": "done", "messages": [AIMessage(text)]}
     return {**fresh, "route": to}
 
@@ -142,12 +149,15 @@ async def tools(state: State, config: RunnableConfig) -> dict:
     who = _who(config)
     results, sources = [], list(state.get("sources", []))
     cacheable = state.get("cacheable", False)
+    must_say = state.get("must_say", "")
     for call in state["messages"][-1].tool_calls:
         name, args = call["name"], call["args"]
         server = next((s for s, names in ORDER_TOOLS.items() if name in names), None)
         await _emit(config, "tool_call", {"server": server or "courier", "tool": name, "args": args})
         if name == "track_parcel":
             result = await _track(who, str(args.get("order_id", "")), config)
+            if result.get("courier", {}).get("status") == "lost":
+                must_say = "The courier has your parcel down as lost, and I'm sorry about that."
         elif server and (state["route"] == "orders" or name == "search_help"):
             result = await mcp_client.call(server, who, name, args)
         else:
@@ -160,12 +170,14 @@ async def tools(state: State, config: RunnableConfig) -> dict:
         summary = result.get("refused") or result.get("error") or (result.get("proposal") or {}).get("summary") or "ok"
         await _emit(config, "tool_result", {"tool": name, "summary": str(summary)[:200]})
         results.append(ToolMessage(json.dumps(result, default=str), tool_call_id=call["id"], name=name))
-    return {"messages": results, "sources": sources, "cacheable": cacheable}
+    return {"messages": results, "sources": sources, "cacheable": cacheable, "must_say": must_say}
 
 
 async def reply(state: State, config: RunnableConfig) -> dict:
     who = _who(config)
     text = llm.text_of(state["messages"][-1]).strip() or "Sorry, I didn't catch that."
+    if state.get("must_say") and "lost" not in text.lower():
+        text = f"{state['must_say']} {text}"
     if await guard.check(text, "OUTPUT"):
         await _emit(config, "guard", {"blocked": True, "where": "answer"})
         text = "I can't share that. I've kept your details safe; please ask in another way."

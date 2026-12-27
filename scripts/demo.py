@@ -8,6 +8,7 @@
     uv run scripts/demo.py up --until 11:00   # ...or at a time on your clock
     uv run scripts/demo.py down               # delete everything that costs money
     uv run scripts/demo.py status
+    uv run scripts/demo.py reset              # fresh demo data, without redeploying
 """
 import argparse
 import base64
@@ -86,9 +87,10 @@ def budget_email() -> str:
     return ""
 
 
-def permanent(alb: dict) -> None:
+def permanent(alb: dict, attach: bool = True) -> None:
     os.environ.setdefault("TF_VAR_budget_email", budget_email())
-    terraform("permanent", "apply", {"alb_arn": alb.get("alb_arn", ""), "alb_dns": alb.get("alb_dns", "")})
+    terraform("permanent", "apply", {"alb_arn": alb.get("alb_arn", ""), "alb_dns": alb.get("alb_dns", ""),
+                                     "attach": str(attach).lower()})
 
 
 def have(*names: str) -> bool:
@@ -149,23 +151,28 @@ def upload_source() -> None:
 
 
 def set_timer(when: dt.datetime, base: dict) -> None:
+    """One timer at the chosen time, and an hourly one after it in case that switch-off fails."""
     utc = when.astimezone(dt.UTC)
-    args = {"Name": SCHEDULE, "ScheduleExpression": f"at({utc:%Y-%m-%dT%H:%M:%S})", "ScheduleExpressionTimezone": "UTC",
-            "FlexibleTimeWindow": {"Mode": "OFF"}, "ActionAfterCompletion": "DELETE",
-            "Target": {"Arn": base["off_project_arn"], "RoleArn": base["timer_role_arn"]}}
+    target = {"Arn": base["off_project_arn"], "RoleArn": base["timer_role_arn"]}
+    common = {"FlexibleTimeWindow": {"Mode": "OFF"}, "Target": target}
     scheduler = boto3.client("scheduler", region_name=REGION)
-    try:
-        scheduler.create_schedule(**args)
-    except scheduler.exceptions.ConflictException:
-        scheduler.update_schedule(**args)
+    for args in ({"Name": SCHEDULE, "ScheduleExpression": f"at({utc:%Y-%m-%dT%H:%M:%S})", "ScheduleExpressionTimezone": "UTC",
+                  "ActionAfterCompletion": "DELETE", **common},
+                 {"Name": f"{SCHEDULE}-retry", "ScheduleExpression": "rate(1 hour)", "StartDate": utc + dt.timedelta(hours=1), **common}):
+        try:
+            scheduler.create_schedule(**args)
+        except scheduler.exceptions.ConflictException:
+            scheduler.update_schedule(**args)
     log(f"it switches itself off at {when:%H:%M on %d %b}")
 
 
 def clear_timer() -> None:
-    try:
-        boto3.client("scheduler", region_name=REGION).delete_schedule(Name=SCHEDULE)
-    except ClientError:
-        pass
+    scheduler = boto3.client("scheduler", region_name=REGION)
+    for name in (SCHEDULE, f"{SCHEDULE}-retry"):
+        try:
+            scheduler.delete_schedule(Name=name)
+        except ClientError:
+            pass
 
 
 def switch_off_time(args) -> dt.datetime:
@@ -249,11 +256,27 @@ def destroy_demo() -> None:
             time.sleep(180)
 
 
+def disconnect() -> bool:
+    """Take the load balancer off CloudFront, then delete the private origin."""
+    base = outputs("permanent")
+    alb = outputs("demo") or {"alb_arn": base.get("alb_arn", ""), "alb_dns": base.get("alb_dns", "")}
+    try:
+        if alb.get("alb_arn"):
+            permanent(alb, attach=False)
+        permanent({})
+        return True
+    except subprocess.CalledProcessError:
+        log("CloudFront did not let go yet")
+        return False
+
+
 def down(_args) -> None:
     state_bucket()
     if outputs("permanent"):
-        permanent({})                              # CloudFront lets go of the load balancer first
-        destroy_demo()
+        clean = disconnect()
+        destroy_demo()                             # this is what costs money: delete it even if CloudFront is slow
+        if not clean and not disconnect():
+            raise SystemExit("The demo is deleted but CloudFront still holds its old connection. Run `down` again in a while.")
     remaining = leftovers()
     if remaining:
         raise SystemExit(f"STILL THERE, check the AWS console: {remaining}")
@@ -272,10 +295,26 @@ def status(_args) -> None:
         print("switches off: no timer set")
 
 
+def reset(_args) -> None:
+    """Run the seeding program once, inside the network, with the API's own image and settings."""
+    ecs = boto3.client("ecs", region_name=REGION)
+    service = ecs.describe_services(cluster="desk", services=["api"])["services"][0]
+    task = ecs.run_task(cluster="desk", launchType="FARGATE", taskDefinition=service["taskDefinition"],
+                        networkConfiguration=service["networkConfiguration"],
+                        overrides={"containerOverrides": [{"name": "api", "command": ["python", "-m", "desk.seed", "--reset"]}]})
+    arn = task["tasks"][0]["taskArn"]
+    log("seeding again (about a minute)")
+    ecs.get_waiter("tasks_stopped").wait(cluster="desk", tasks=[arn])
+    code = ecs.describe_tasks(cluster="desk", tasks=[arn])["tasks"][0]["containers"][0].get("exitCode")
+    if code != 0:
+        raise SystemExit(f"seeding failed with exit code {code}: see the log group /desk/api")
+    log("the demo data is fresh")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["up", "down", "status"])
+    parser.add_argument("command", choices=["up", "down", "status", "reset"])
     parser.add_argument("--hours", type=float, default=3)
     parser.add_argument("--until", help="HH:MM on this computer's clock")
     args = parser.parse_args()
-    {"up": up, "down": down, "status": status}[args.command](args)
+    {"up": up, "down": down, "status": status, "reset": reset}[args.command](args)

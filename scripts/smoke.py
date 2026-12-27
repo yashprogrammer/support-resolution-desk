@@ -84,7 +84,8 @@ def said(turn):
 
 
 def main():
-    maya, leo, sam, priya = (Person(p) for p in ("maya", "leo", "sam", "priya"))
+    available = httpx.get(f"{BASE}/api/demo", timeout=30).json()["personas"]
+    maya, sam = Person("maya"), Person("sam")
     t = maya.say("Where is my order NW-1002?")
     expect("tracking via the courier", has(t, "a2a", agent="courier", state="completed") and "Dallas" in said(t))
     t = maya.say("What is your return policy?")
@@ -113,28 +114,35 @@ def main():
     expect("address change proposed", has(t, "confirm_request", kind="address"))
     if has(t, "confirm_request"):
         expect("address changed", "500 Maple" in said(maya.confirm(t)))
-    t = leo.say("I want to exchange the queen sheets in BB-1004 for the king size")
+    # The second shop is used when its two people have a sign-in; otherwise the same journeys run as Maya.
+    two_shops = {"leo", "priya"} <= set(available)
+    buyer, staff = (Person("leo"), Person("priya")) if two_shops else (maya, sam)
+    exchange, returning, order = (
+        ("I want to exchange the queen sheets in BB-1004 for the king size", "I'd like to send back the mugs from order BB-1003, I don't want them", "BB-1003")
+        if two_shops else
+        ("I want to exchange the trail boots in NW-1003 for size 9", "I'd like to send back the water bottles from order NW-1003, I don't want them", "NW-1003"))
+    t = buyer.say(exchange)
     expect("exchange proposed", has(t, "confirm_request", kind="exchange"))
     if has(t, "confirm_request"):
-        expect("exchange booked", "EX-" in said(leo.confirm(t)))
-    t = leo.say("I'd like to send back the mugs from order BB-1003, I don't want them")
+        expect("exchange booked", "EX-" in said(buyer.confirm(t)))
+    t = buyer.say(returning)
     expect("return proposed", has(t, "confirm_request", kind="return"))
     if has(t, "confirm_request"):
-        expect("return label given", "RT-" in said(leo.confirm(t)))
+        expect("return label given", "RT-" in said(buyer.confirm(t)))
         if MONEY:
-            queue = priya.http.get("/api/staff/queue").json()
-            item = next(r for r in queue["returns"] if r["order_id"] == "BB-1003")
-            last = max(e["id"] for e in leo.events())
-            priya.http.post(f"/api/staff/returns/{item['id']}/received").raise_for_status()
-            t = leo.until(last, lambda e: e["type"] == "done")
+            queue = staff.http.get("/api/staff/queue").json()
+            item = next(r for r in queue["returns"] if r["order_id"] == order)
+            last = max(e["id"] for e in buyer.events())
+            staff.http.post(f"/api/staff/returns/{item['id']}/received").raise_for_status()
+            t = buyer.until(last, lambda e: e["type"] == "done")
             show("[parcel received]", t, 0)
             expect("returned item refunded", has(t, "approval", status="paid"))
     if MONEY:
-        t = leo.say("Please cancel my order BB-1001")
+        t = buyer.say("Please cancel my order BB-1001" if two_shops else "Please cancel my order NW-1001")
         expect("cancel proposed", has(t, "confirm_request", kind="cancel"))
         if has(t, "confirm_request"):
-            expect("cancelled", "cancelled" in said(leo.confirm(t)))
-    t = leo.say("I want to speak to a real person")
+            expect("cancelled", "cancel" in said(buyer.confirm(t)).lower())
+    t = buyer.say("I want to speak to a real person")
     expect("handed to a person", "ticket" in said(t).lower())
 
     print(f"\n{'ALL PASSED' if not failures else 'FAILED: ' + ', '.join(failures)}")

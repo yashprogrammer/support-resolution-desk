@@ -1,4 +1,6 @@
 output "demo_users" { value = var.demo_users }
+output "alb_arn" { value = var.alb_arn }
+output "alb_dns" { value = var.alb_dns }
 output "url" { value = "https://${aws_cloudfront_distribution.site.domain_name}" }
 output "distribution_id" { value = aws_cloudfront_distribution.site.id }
 output "web_bucket" { value = aws_s3_bucket.web.id }
