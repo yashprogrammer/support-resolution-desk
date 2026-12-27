@@ -32,7 +32,7 @@ resource "aws_iam_role_policy" "off" {
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     {
       Sid = "ServicesTheTwoStacksUse", Effect = "Allow", Resource = "*",
-      Action = ["ec2:*", "ecs:*", "elasticloadbalancing:*", "rds:*", "elasticache:*", "logs:*", "servicediscovery:*",
+      Action = ["ec2:*", "ecs:*", "elasticloadbalancing:*", "rds:*", "elasticache:*", "logs:*", "cloudwatch:*", "servicediscovery:*",
         "route53:*", "cloudfront:*", "cognito-idp:*", "ecr:*", "budgets:*", "codebuild:*", "scheduler:*",
       "bedrock:*Guardrail*", "bedrock:ListTagsForResource", "ssm:DescribeParameters", "sts:GetCallerIdentity"]
     },

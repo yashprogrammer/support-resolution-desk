@@ -259,9 +259,11 @@ def destroy_demo() -> None:
 def disconnect() -> bool:
     """Take the load balancer off CloudFront, then delete the private origin."""
     base = outputs("permanent")
+    site = boto3.client("cloudfront").get_distribution(Id=base["distribution_id"])["Distribution"]["DistributionConfig"]
+    hooked = any(origin["Id"] == "api" for origin in site["Origins"]["Items"])
     alb = outputs("demo") or {"alb_arn": base.get("alb_arn", ""), "alb_dns": base.get("alb_dns", "")}
     try:
-        if alb.get("alb_arn"):
+        if hooked and alb.get("alb_arn"):
             permanent(alb, attach=False)
         permanent({})
         return True
