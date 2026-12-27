@@ -1,6 +1,6 @@
 # Support resolution desk: build and AWS plan
 
-Date: 28 December 2026. Status: agreed in the grill-me session, nothing built yet.
+Date: 28 December 2026. Status: built and deployed the same night. Not done yet: the demo video (step 10). See README.md.
 
 ## 1. What we are building
 
