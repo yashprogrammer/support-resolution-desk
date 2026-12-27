@@ -34,11 +34,18 @@ def secret(name: str) -> str:
     return f"local-dev-{name.lower()}-not-a-real-secret"
 
 
-INTERNAL_SECRET = secret("INTERNAL_SECRET")            # signs the identity passed between services
-TOOLS_KEY = secret("TOOLS_KEY")                        # workers -> orders, tickets, notify
-PAYMENTS_KEY = secret("PAYMENTS_KEY")                  # held by the refund agent only
-REFUND_AGENT_KEY = secret("REFUND_AGENT_KEY")
-COURIER_KEY = secret("COURIER_KEY")
+# Looked up only when used, so each service needs only its own keys.
+#   INTERNAL_SECRET signs the identity passed between services
+#   TOOLS_KEY       workers -> orders, help, tickets, notify
+#   PAYMENTS_KEY    held by the refund agent only
+_SECRETS = {"INTERNAL_SECRET", "TOOLS_KEY", "PAYMENTS_KEY", "REFUND_AGENT_KEY", "COURIER_KEY"}
+
+
+def __getattr__(name: str) -> str:
+    if name in _SECRETS:
+        return secret(name)
+    raise AttributeError(name)
+
 
 TOOLS_URL = env("TOOLS_URL", "http://127.0.0.1:8201")
 PAYMENTS_URL = env("PAYMENTS_URL", "http://127.0.0.1:8202")

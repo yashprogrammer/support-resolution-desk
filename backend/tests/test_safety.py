@@ -96,7 +96,7 @@ def test_a_dead_workers_job_is_finished_by_another(maya, system):
     maya.http.post(f"/api/conversations/{maya.chat}/messages", json={"text": "Where is my order NW-1002?", "client_id": uuid.uuid4().hex}).raise_for_status()
     # a worker takes the job and dies before doing it
     subprocess.run(["docker", "compose", "exec", "-T", "valkey", "valkey-cli", "XREADGROUP", "GROUP", "workers", "ghost", "COUNT", "1",
-                    "STREAMS", "desk:jobs", ">"], cwd=ROOT, check=True, capture_output=True)
+                    "STREAMS", ENV["QUEUE_STREAM"], ">"], cwd=ROOT, check=True, capture_output=True)
     system["workers"][:] = [subprocess.Popen([sys.executable, "-m", "desk.worker"], env={**__import__("os").environ, **ENV}) for _ in range(2)]
     maya.wait(lambda e: e["type"] == "assistant_message", seconds=80)
 

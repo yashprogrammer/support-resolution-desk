@@ -15,7 +15,7 @@ ENV = {
     "MODEL_MODE": "fake", "PAYMENTS_MODE": "fake", "AUTH_MODE": "local", "APP_ENV": "local",
     "DATABASE_URL": "postgresql://desk:desk@localhost:5440/desk_test", "REDIS_URL": "redis://localhost:6390/0", "PORT": "9100",
     "TOOLS_URL": "http://127.0.0.1:9101", "PAYMENTS_URL": "http://127.0.0.1:9102",
-    "REFUND_AGENT_URL": "http://127.0.0.1:9103", "COURIER_URL": "http://127.0.0.1:9104", "RATE_PER_MINUTE": "1000",
+    "REFUND_AGENT_URL": "http://127.0.0.1:9103", "COURIER_URL": "http://127.0.0.1:9104", "RATE_PER_MINUTE": "1000", "QUEUE_STREAM": "desk:test:jobs",
     "LANGFUSE_PUBLIC_KEY": "", "LANGFUSE_SECRET_KEY": "", "GUARDRAIL_ID": "",
 }
 # the services listen on fixed ports by default; tests use their own, so a running dev stack is not disturbed

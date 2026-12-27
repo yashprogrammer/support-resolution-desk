@@ -11,7 +11,7 @@ from redis.exceptions import ResponseError
 
 from desk import config
 
-STREAM, GROUP = "desk:jobs", "workers"
+STREAM, GROUP = config.env("QUEUE_STREAM", "desk:jobs"), "workers"
 
 
 @functools.cache
