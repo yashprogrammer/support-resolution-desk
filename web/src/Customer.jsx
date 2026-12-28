@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, follow, money } from "./api.js";
-import Trace from "./Trace.jsx";
+import FlowGraph from "./FlowGraph.jsx";
+import Icon from "./Icon.jsx";
+import Messages from "./Messages.jsx";
 
 const TRY = {
   maya: [
@@ -22,14 +24,39 @@ const TRY = {
     "How do I look after linen sheets?",
   ],
 };
+const STAGES = ["Placed", "Shipped", "Delivered"];
+const STAGE_OF = { shipped: 1, delivered: 2 };
 
-export default function Customer({ user }) {
+function Order({ order, onTrack, onHelp }) {
+  const cancelled = order.status === "cancelled";
+  const stage = STAGE_OF[order.status] ?? 0;
+  return (
+    <li>
+      <div className="line"><b>{order.id}</b><span className={`status ${order.status}`}>{order.status}</span></div>
+      {order.items.map((i) => <p key={i.sku}>{i.qty} × {i.name}</p>)}
+      {!cancelled && (
+        <ol className="progress" aria-label={`Order is ${order.status}`}>
+          {STAGES.map((s, n) => <li key={s} className={n <= stage ? "on" : ""}>{s}</li>)}
+        </ol>
+      )}
+      <div className="line">
+        <strong>{money(order.total_cents)}</strong>
+        <span>
+          <button className="chip" onClick={onTrack}>Track</button>
+          <button className="chip" onClick={onHelp}>Get help</button>
+        </span>
+      </div>
+    </li>
+  );
+}
+
+export default function Customer({ user, shop, payments }) {
   const [chat, setChat] = useState(null);
   const [events, setEvents] = useState([]);
   const [orders, setOrders] = useState([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
-  const end = useRef(null);
+  const input = useRef(null);
 
   const newChat = () => api("/conversations", {}).then((c) => { setEvents([]); setChat(c.id); }).catch((e) => setError(e.message));
   useEffect(() => { newChat(); }, []);
@@ -39,7 +66,6 @@ export default function Customer({ user }) {
   }, [chat]);
   const finished = events.filter((e) => e.type === "done" || e.type === "assistant_message").length;
   useEffect(() => { api("/orders").then((r) => setOrders(r.orders)).catch(() => {}); }, [finished]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [events.length]);
 
   const send = async (message) => {
     const body = (message ?? text).trim();
@@ -50,63 +76,41 @@ export default function Customer({ user }) {
     } catch (e) { setError(e.message); setText(body); }
   };
   const decide = (id, choice) => api(`/actions/${id}/${choice}`, {}, "POST").catch((e) => setError(e.message));
+  const help = (id) => { setText(`About order ${id}: `); input.current?.focus(); };
 
-  const actions = Object.fromEntries(events.filter((e) => e.type === "action_update").map((e) => [e.data.id, e.data.status]));
   const lastUser = events.map((e) => e.type).lastIndexOf("user_message");
   const thinking = lastUser >= 0 && !events.slice(lastUser).some((e) => e.type === "assistant_message" || e.type === "done");
+  const first = user.name.split(" ")[0];
 
   return (
     <div className="columns">
       <aside className="panel orders">
-        <header><h2>Your orders</h2></header>
-        <ul>
-          {orders.map((o) => (
-            <li key={o.id}>
-              <div><b>{o.id}</b><span className={`status ${o.status}`}>{o.status}</span></div>
-              {o.items.map((i) => <p key={i.sku}>{i.qty} × {i.name}</p>)}
-              <small>{money(o.total_cents)}</small>
-            </li>
-          ))}
-        </ul>
+        <header><h2><Icon name="box" /> Your orders</h2></header>
+        <ul>{orders.map((o) => <Order key={o.id} order={o} onTrack={() => send(`Where is my order ${o.id}?`)} onHelp={() => help(o.id)} />)}</ul>
       </aside>
 
       <section className="panel chat">
-        <header><h2>Chat</h2><button className="link" onClick={newChat}>New chat</button></header>
-        <div className="messages">
-          <p className="bubble them">Hi {user.name.split(" ")[0]}, how can I help?</p>
-          {events.map((e) => {
-            if (e.type === "user_message") return <p key={e.id} className="bubble me">{e.data.text}</p>;
-            if (e.type === "assistant_message") return (
-              <div key={e.id} className="bubble them">
-                <p>{e.data.text.replace(/\*\*/g, "")}</p>
-                {e.data.sources?.length ? <p className="sources">{e.data.sources.map((s) => <span key={s.id}>{s.title}</span>)}</p> : null}
-              </div>
-            );
-            if (e.type === "confirm_request") {
-              const state = actions[e.data.id];
-              return (
-                <div key={e.id} className="card">
-                  <p>{e.data.summary}</p>
-                  {state ? <small>{state === "cancelled" ? "You said no" : state === "failed" ? "Could not be done" : "Confirmed"}</small> : (
-                    <div><button onClick={() => decide(e.data.id, "confirm")}>Confirm</button><button className="ghost" onClick={() => decide(e.data.id, "cancel")}>No</button></div>
-                  )}
-                </div>
-              );
-            }
-            return null;
-          })}
-          {thinking && <p className="bubble them typing"><i /><i /><i /></p>}
-          <div ref={end} />
+        <header className="agent-head">
+          <span className="avatar bot"><Icon name="spark" /></span>
+          <div>
+            <h2>{shop?.name || "Support"} assistant</h2>
+            <p><i /> Answers in seconds · a person can take over</p>
+          </div>
+          <button className="ghost small" onClick={newChat}>New chat</button>
+        </header>
+        <Messages events={events} customer={user.name} onDecide={decide} thinking={thinking}
+          greeting={`Hi ${first} 👋 I can track parcels, change an address, cancel, refund, return or exchange. What do you need?`} />
+        <div className="suggestions">
+          {(TRY[user.username] || []).map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
         </div>
-        <div className="suggestions">{(TRY[user.username] || []).map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}</div>
         {error && <p className="error">{error}</p>}
         <form onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your message" maxLength={1000} aria-label="Message" />
-          <button type="submit">Send</button>
+          <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about an order…" maxLength={1000} aria-label="Message" />
+          <button type="submit" aria-label="Send" disabled={!text.trim()}><Icon name="send" /></button>
         </form>
       </section>
 
-      <Trace events={events} />
+      <FlowGraph events={events} payments={payments} />
     </div>
   );
 }

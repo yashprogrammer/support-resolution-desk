@@ -19,7 +19,7 @@ Open [`architecture.html`](architecture.html) for a diagram you can play.
 | Redis (ElastiCache for Valkey) | job stream, chat lock, live replies (pub/sub), rate and budget counters, vector answer cache |
 | Data | PostgreSQL with pgvector; row-level security keeps the two shops apart |
 | Models | Claude on Amazon Bedrock, Titan embeddings, Bedrock Guardrails |
-| Web | React: customer chat, staff approval desk, live "behind the scenes" panel |
+| Web | React: customer chat, staff approval desk, live "behind the scenes" flow graph |
 | Sign-in | Amazon Cognito, behind "Try as ..." buttons |
 | Payments | Stripe test mode, or pretend payments when no key is set |
 | Traces | Langfuse; logs and alarms in CloudWatch |
