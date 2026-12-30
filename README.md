@@ -7,7 +7,24 @@ approves large refunds.
 Built to show **LangGraph**, **MCP** (agent to tool), **A2A** (agent to agent, across two frameworks) and
 **Redis** working together on AWS. It is a portfolio demo: shops, customers and money are all test data.
 
-Open [`architecture.html`](architecture.html) for a diagram you can play.
+## How it works
+
+This is the app as it runs on AWS. The orange dot follows one refund: a $249 order that needs a person's yes.
+
+[![Animated architecture: a message goes through CloudFront and an API to a queue. LangGraph workers check and route it and use MCP tool servers. Refunds go over A2A to a Google ADK agent, which alone talks to the payments server over MCP. A large refund waits for a person](images/architecture.svg)](https://yashprogrammer.github.io/support-resolution-desk/architecture.html)
+
+**[Open the interactive version](https://yashprogrammer.github.io/support-resolution-desk/architecture.html).** Click any part, play five stories (a large refund, a question, a parcel, an attack, a crash), or light up only the A2A or the MCP lines.
+
+| Part | On your laptop | On AWS |
+|---|---|---|
+| Web page | Vite dev server | CloudFront and S3 |
+| Sign-in | demo people | Cognito |
+| API, workers, tools and other agents | local processes | ECS Fargate |
+| Queue, locks, live replies | Valkey in Docker | ElastiCache for Valkey |
+| Data | PostgreSQL in Docker | RDS for PostgreSQL |
+| Models | a pretend model (`--fake`), or Bedrock | Amazon Bedrock |
+
+New to this? Read [the course](https://yashprogrammer.github.io/support-resolution-desk/) or run the [A2A and MCP crash course](learn/).
 
 ## What is in it
 
