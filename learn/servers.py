@@ -90,9 +90,11 @@ class RefundsDesk(AgentExecutor):
 
         if record["status"] == "needs_approval":
             await work.requires_input(work.new_agent_message(parts))  # paused: not failed, not done
+            shop.note(f"A2A   task {task.id[:8]} is input_required")
         else:
             await work.add_artifact(parts, name="refund-receipt")     # the result
             await work.complete()
+            shop.note(f"A2A   task {task.id[:8]} is completed")
 
     async def cancel(self, context, queue):
         raise NotImplementedError
