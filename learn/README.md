@@ -9,9 +9,14 @@ One notebook, one story: Maya wants to cancel a $249 order and get her money bac
 | 1 | One LLM call |
 | 2 | A support agent with a tool (LangGraph) |
 | 3 | A refunds agent (Google ADK) |
-| 4 | A2A: one agent asks another |
+| 4 | A2A: its actors and building blocks, then one agent asks another |
 | 5 | MCP: tools in their own servers |
 | 6 | The whole cycle, with a person approving |
+
+| File | What it is |
+|---|---|
+| `servers.py` | the refunds agent (A2A) and two tool servers (MCP), run in their own terminal |
+| `shop.py` | the pretend shop: orders, the refund rule and a tiny JSON database |
 
 The saved output is from a real run, so you can read it without running anything.
 
@@ -19,9 +24,9 @@ The saved output is from a real run, so you can read it without running anything
 
 You need one key, from [Groq](https://console.groq.com/keys). Payments are pretend.
 
-**In Colab:** add `GROQ_API_KEY` under 🔑 Secrets and turn on notebook access.
+**In Colab:** add `GROQ_API_KEY` under 🔑 Secrets, turn on notebook access, and run the cells. The notebook fetches the two files and starts the servers itself.
 
-**On your computer:** put `GROQ_API_KEY=...` in `.env` in the project folder. Then give the notebook its own environment, because it installs its own package versions and must not change the app's:
+**On your computer:** put `GROQ_API_KEY=...` in `.env` in the project folder. Give the notebook its own environment, because it installs its own package versions and must not change the app's:
 
 ```bash
 uv venv --seed --python 3.12 learn/.venv
@@ -35,4 +40,10 @@ uv pip install --python learn/.venv jupyterlab
 learn/.venv/bin/jupyter lab learn
 ```
 
-Run the cells from the top. A model writes its own words, so yours will differ a little.
+Run the cells from the top. When Module 4 asks, open a **second terminal** and start the servers:
+
+```bash
+learn/.venv/bin/python learn/servers.py
+```
+
+Stop them with Ctrl+C when you finish. A model writes its own words, so yours will differ a little.
