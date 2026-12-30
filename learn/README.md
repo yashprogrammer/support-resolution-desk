@@ -1,41 +1,38 @@
-# Learn A2A and MCP in six notebooks
+# A2A and MCP Crash Course
 
-Each lesson adds one idea to the last. The example is one customer, Maya, whose tent arrived broken. The saved output in every notebook is from a real run, so you can read them without running anything.
+One notebook, one story: Maya wants to cancel a $249 order and get her money back. You go from a single LLM call to two agents that settle it together.
 
-| Lesson | You build | The idea |
-|---|---|---|
-| [01 Two agents](01_two_agents.ipynb) | A support agent (LangGraph) and a refunds agent (ADK) | Two ways to build an agent, and why they need to talk |
-| [02 A2A basics](02_a2a_basics.ipynb) | A courier agent with no model | Agent card, task, state, and the JSON on the wire |
-| [03 Agents talk](03_agents_talk.ipynb) | The support agent asks the refunds agent | `input_required`, and resuming the same task |
-| [04 MCP basics](04_mcp_basics.ipynb) | A tool server, called without a model | A server that describes its own tools |
-| [05 Agents with MCP](05_agents_with_mcp.ipynb) | Both agents use the tool servers | Each agent gets only the tools its job needs |
-| [06 The whole cycle](06_full_cycle.ipynb) | Everything together, with a person approving | The design of the full project, in one notebook |
+**[A2A_and_MCP_Crash_Course.ipynb](A2A_and_MCP_Crash_Course.ipynb)** · [Open in Colab](https://colab.research.google.com/github/yashprogrammer/support-resolution-desk/blob/main/learn/A2A_and_MCP_Crash_Course.ipynb)
 
-## Run them
+| Module | You add |
+|---|---|
+| 1 | One LLM call |
+| 2 | A support agent with a tool (LangGraph) |
+| 3 | A refunds agent (Google ADK) |
+| 4 | A2A: one agent asks another |
+| 5 | MCP: tools in their own servers |
+| 6 | The whole cycle, with a person approving |
 
-You need [uv](https://docs.astral.sh/uv/) and AWS credentials on your computer with access to **Claude Haiku 4.5 on Amazon Bedrock** (`us-east-1`). From the project folder:
+The saved output is from a real run, so you can read it without running anything.
+
+## Run it
+
+You need one key, from [Groq](https://console.groq.com/keys). Payments are pretend.
+
+**In Colab:** add `GROQ_API_KEY` under 🔑 Secrets and turn on notebook access.
+
+**On your computer:** put `GROQ_API_KEY=...` in `.env` in the project folder. Then give the notebook its own environment, because it installs its own package versions and must not change the app's:
 
 ```bash
-uv run --project backend --with jupyterlab jupyter lab learn
+uv venv --seed --python 3.12 learn/.venv
+```
+
+```bash
+uv pip install --python learn/.venv jupyterlab
+```
+
+```bash
+learn/.venv/bin/jupyter lab learn
 ```
 
 Run the cells from the top. A model writes its own words, so yours will differ a little.
-
-### Optional keys, for real payments and email (lesson 06)
-
-Put these in `.env` in the project folder. Without them the payment and the email are pretend, and everything else is the same.
-
-```
-STRIPE_SECRET_KEY=sk_test_...     # test keys only; the code ignores any other kind
-RESEND_API_KEY=...
-MAIL_TO=you@example.com           # without a verified domain, Resend only delivers to your own account's address
-```
-
-To use another Bedrock model, set `LEARN_MODEL` to its id.
-
-## Helper files
-
-- `wire.py`: the A2A and MCP plumbing, so later notebooks stay short. Lessons 02 and 04 write it out by hand first.
-- `shop.py`: the pretend shop and its three MCP servers, used by lessons 05 and 06.
-
-The notebooks are for learning. They keep everything in memory, have no sign-in and no passwords between services. The project in `backend/` has those.
