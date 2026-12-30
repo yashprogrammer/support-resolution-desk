@@ -1,7 +1,8 @@
 """Search the shop's own help articles."""
 from mcp.server.mcpserver import Context, MCPServer
 
-from desk import db, llm
+from desk import llm
+from desk.storage import db
 from desk.tools.common import caller, refusable
 
 server = MCPServer("help")

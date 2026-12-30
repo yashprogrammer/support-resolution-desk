@@ -7,7 +7,9 @@ import uuid
 import httpx
 import pytest
 from conftest import ENV, ROOT, Person, psql
-from desk import mcp_client, rules, security
+from desk.core import security
+from desk.domain import rules
+from desk.integrations import mcp_client
 
 
 def row(sql):

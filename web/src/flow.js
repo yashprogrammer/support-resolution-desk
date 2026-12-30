@@ -14,8 +14,9 @@ export const NODES = {
   tickets: { x: 372, y: 408, label: "Tickets", sub: "hand to a person", kind: "mcp", icon: "ticket" },
   courier: { x: 159, y: 496, label: "Courier agent", sub: "another company", kind: "a2a", icon: "truck" },
   refunds: { x: 301, y: 496, label: "Refunds agent", sub: "Google ADK", kind: "a2a", icon: "coins" },
-  staff: { x: 88, y: 576, label: "Staff approval", sub: "a person decides", kind: "person", icon: "check" },
+  staff: { x: 88, y: 576, label: "Support staff", sub: "a person decides", kind: "person", icon: "check" },
   payments: { x: 372, y: 576, label: "Payments", sub: "MCP server", kind: "mcp", icon: "card" },
+  notify: { x: 230, y: 646, label: "Email", sub: "sent by Resend", kind: "mcp", icon: "send" },
 };
 
 export const EDGES = {
@@ -38,6 +39,7 @@ export const EDGES = {
   "cache-you": "M372 215V34H292",
   "guard-you": "M168 170C130 170 130 34 168 34",
   "payments-you": "M434 576H450V34H292",
+  "refunds-notify": "M301 519C301 580 230 560 230 623",
 };
 
 const TOOL_WORDS = {
@@ -52,6 +54,7 @@ const words = (name) => TOOL_WORDS[name] || String(name).replace(/_/g, " ");
 export function toTurns(events) {
   const turns = [];
   let turn = null;
+  let person = ""; // who has taken over the chat, if anyone
   const step = (nodes, title, extra = {}) => turn.steps.push({ nodes, edges: [], tone: "ok", detail: "", code: "", ...extra, title });
   const visited = (node) => turn.steps.some((s) => s.nodes.includes(node));
   const think = () => { if (!visited("agent")) step(["agent"], "The agent takes over", { edges: ["router-agent"], detail: "Decides what to look up" }); };
@@ -62,6 +65,7 @@ export function toTurns(events) {
       turn = { key: e.id, question: d.text, steps: [], done: false, route: "", cached: false, blocked: false, confirmed: false, paid: false };
       turns.push(turn);
       step(["you", "queue"], "Message queued", { edges: ["you-queue"], detail: "Any worker can pick it up" });
+      if (person) step(["staff"], `Left for ${person} to answer`, { edges: ["staff-queue"], reverse: true, tone: "wait", detail: "The assistant stays quiet while a person has the chat" });
       continue;
     }
     if (!turn) continue;
@@ -88,7 +92,8 @@ export function toTurns(events) {
         const code = d.args && Object.keys(d.args).length ? JSON.stringify(d.args) : "";
         const title = words(d.tool);
         const detail = `${d.tool} · ${d.server} server`;
-        if (d.server === "payments") step(["payments"], title, { edges: ["refunds-payments"], detail, code });
+        if (d.server === "notify") step(["notify"], "Confirmation emailed", { edges: ["refunds-notify"], detail: "Code picks the address and the words" });
+        else if (d.server === "payments") step(["payments"], title, { edges: ["refunds-payments"], detail, code });
         else if (d.tool === "execute_action") step(["orders"], "Carrying out the confirmed request", { edges: ["queue-orders"], detail, code });
         else if (d.server === "courier") { think(); step(["courier"], title, { edges: ["agent-courier"], detail: "track_parcel", code }); }
         else if (turn.route === "human") step(["tickets"], title, { edges: ["router-tickets"], detail, code });
@@ -138,6 +143,14 @@ export function toTurns(events) {
         step(["you"], "Answer sent", { edges: edge ? [edge] : [], detail: d.text });
         break;
       }
+      case "handover":
+        person = d.state === "joined" ? d.by : "";
+        step(["staff"], d.state === "joined" ? `${d.by} took over the chat` : `${d.by} closed the ticket`,
+          { detail: d.state === "joined" ? "The assistant is paused" : "The assistant answers again" });
+        break;
+      case "staff_message":
+        step(["staff", "you"], `${d.by} replied`, { edges: ["staff-queue"], detail: d.text });
+        break;
       case "done":
         turn.done = true;
         break;

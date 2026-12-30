@@ -68,6 +68,8 @@ nav { display: flex; align-items: center; gap: 12px; padding: 9px 18px; backgrou
 .orders > ul { overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
 .orders > ul > li { flex: none; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 13px; }
 .orders p { color: var(--soft); }
+.refund { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.refund small { display: block; color: var(--soft); font-size: 11px; overflow-wrap: anywhere; }
 .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .line span { display: flex; gap: 5px; }
 .progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 10px 0; }
@@ -88,6 +90,8 @@ nav { display: flex; align-items: center; gap: 12px; padding: 9px 18px; backgrou
 .row small { display: block; color: var(--soft); font-size: 11px; margin-top: 3px; }
 .bubble { padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble.agent { background: var(--tint); border-top-left-radius: 4px; }
+.bubble.staff { background: var(--card); border: 1px solid var(--brand); }
+.case-view .messages { margin-top: 10px; border-top: 1px solid var(--line); }
 .row.right .bubble { background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
 .row.left .bubble.customer { background: var(--brand-soft); border-top-left-radius: 4px; }
 .sources { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -115,10 +119,10 @@ form input:focus-visible { outline: 0; }
 form button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
 
 /* staff */
-.tabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--line); }
-.tabs button { flex: 1; display: flex; justify-content: center; gap: 5px; background: none; color: var(--soft); border-radius: 0; border-bottom: 2px solid transparent; padding: 6px 2px 8px; font-size: 12px; }
+.tabs { display: flex; padding: 8px 4px 0; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; display: flex; justify-content: center; gap: 5px; background: none; color: var(--soft); border-radius: 0; border-bottom: 2px solid transparent; padding: 6px 0 8px; font-size: 11.5px; min-width: 0; white-space: nowrap; }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--brand); }
-.tabs button span { min-width: 18px; border-radius: 99px; background: var(--tint); font-size: 11px; }
+.tabs button span { min-width: 16px; border-radius: 99px; background: var(--tint); font-size: 11px; }
 .tabs button span.hot { background: var(--brand); color: #fff; }
 .inbox > ul { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .case { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; background: transparent; color: var(--ink); padding: 10px; }
@@ -135,6 +139,7 @@ form button { display: grid; place-items: center; width: 36px; height: 36px; pad
 .decision h3 span { font-size: 13px; font-weight: 400; color: var(--soft); letter-spacing: 0; }
 .decision > p { margin: 4px 0 10px; }
 .decision button { margin-right: 8px; }
+.decision a { display: inline-block; margin-top: 8px; font-weight: 600; color: var(--brand); }
 dl { margin: 0 0 12px; font-size: 13px; }
 dl div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
 dt { color: var(--soft); } dd { margin: 0; }

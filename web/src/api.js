@@ -54,4 +54,10 @@ export function follow(chat, onEvent) {
   return () => abort.abort();
 }
 
+/** What to call a refund's state, and which colour it gets. */
+export const refundState = (r) => {
+  if (r.status === "pending_approval") return ["waiting for approval", "pending_approval"];
+  if (r.status === "approved" || (r.status === "paid" && r.stripe_status === "pending")) return ["processing", "approved"];
+  return r.status === "paid" ? ["refunded", "paid"] : ["rejected", "rejected"];
+};
 export const money = (cents) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;

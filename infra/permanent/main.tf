@@ -53,6 +53,20 @@ resource "aws_s3_bucket_public_access_block" "web" {
   restrict_public_buckets = true
 }
 
+# The shops' help articles (the Markdown files in ./knowledge). `demo.py` uploads them; the desk reads them from here.
+resource "aws_s3_bucket" "knowledge" {
+  bucket        = "${local.name}-knowledge-${local.account}"
+  force_destroy = true
+}
+
+resource "aws_s3_bucket_public_access_block" "knowledge" {
+  bucket                  = aws_s3_bucket.knowledge.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
 # ---------------------------------------------------------------- the front door
 resource "aws_cloudfront_origin_access_control" "web" {
   name                              = "${local.name}-web"

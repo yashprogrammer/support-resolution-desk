@@ -29,6 +29,16 @@ export default function Messages({ events, customer, greeting, onDecide, thinkin
             <div><p className="bubble customer">{d.text}</p><small>{mine ? "" : `${customer} · `}{clock(e.created_at)}</small></div>
           </div>
         );
+        if (e.type === "staff_message") return (
+          <div key={e.id} className={`row ${mine ? "left" : "right"}`}>
+            {mine && <span className="avatar">{initials(d.by)}</span>}
+            <div><p className="bubble staff">{d.text}</p><small>{d.by} · Support team · {clock(e.created_at)}</small></div>
+          </div>
+        );
+        if (e.type === "handover") {
+          const joined = d.state === "joined";
+          return <p key={e.id} className={`note ${joined ? "ok" : ""}`}><span>{joined ? `${d.by} joined the chat` : `${d.by} closed the ticket. The assistant is back.`}</span></p>;
+        }
         if (e.type === "assistant_message") return (
           <Reply key={e.id} at={e.created_at}>
             <p>{d.text.replace(/\*\*/g, "")}</p>

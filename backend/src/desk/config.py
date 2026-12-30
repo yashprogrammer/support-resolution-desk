@@ -1,5 +1,6 @@
 """Settings, all from environment variables. Local defaults work with docker compose."""
 import os
+import pathlib
 
 
 def env(name: str, default: str = "") -> str:
@@ -22,6 +23,17 @@ GUARDRAIL_VERSION = env("GUARDRAIL_VERSION", "DRAFT")
 
 PAYMENTS_MODE = env("PAYMENTS_MODE", "stripe" if env("STRIPE_SECRET_KEY") else "fake")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY")
+
+# Help articles: an S3 bucket on AWS, the ./knowledge folder of the repository on a laptop.
+KNOWLEDGE_BUCKET = env("KNOWLEDGE_BUCKET")
+KNOWLEDGE_DIR = env("KNOWLEDGE_DIR", str(pathlib.Path(__file__).resolve().parents[3] / "knowledge"))
+
+# Refund emails. MAIL_TO, when set, receives every mail instead of the customer (the demo's customers are invented).
+RESEND_API_KEY = env("RESEND_API_KEY")
+MAIL_MODE = env("MAIL_MODE", "resend" if RESEND_API_KEY else "off")     # resend | fake | off
+MAIL_TO = env("MAIL_TO")
+MAIL_FROM = env("MAIL_FROM", "Support desk <onboarding@resend.dev>")
+MAIL_DAILY_LIMIT = int(env("MAIL_DAILY_LIMIT", "30"))
 
 
 def secret(name: str) -> str:

@@ -17,6 +17,7 @@ ENV = {
     "TOOLS_URL": "http://127.0.0.1:9101", "PAYMENTS_URL": "http://127.0.0.1:9102",
     "REFUND_AGENT_URL": "http://127.0.0.1:9103", "COURIER_URL": "http://127.0.0.1:9104", "RATE_PER_MINUTE": "1000", "QUEUE_STREAM": "desk:test:jobs",
     "LANGFUSE_PUBLIC_KEY": "", "LANGFUSE_SECRET_KEY": "", "GUARDRAIL_ID": "",
+    "MAIL_MODE": "fake", "MAIL_TO": "inbox@example.com", "RESEND_API_KEY": "", "KNOWLEDGE_BUCKET": "",
 }
 # the services listen on fixed ports by default; tests use their own, so a running dev stack is not disturbed
 SERVE = """

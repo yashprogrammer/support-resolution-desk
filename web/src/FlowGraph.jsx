@@ -50,7 +50,7 @@ export default function FlowGraph({ events, payments, hint = "Send a message and
       </header>
       <p className="question">{turn ? `“${turn.question}”` : hint}</p>
 
-      <svg viewBox="0 0 456 606" role="img" aria-label="Flow of the request through the system">
+      <svg viewBox="0 0 456 676" role="img" aria-label="Flow of the request through the system">
         <g className="bands">
           <rect x="20" y="376" width="420" height="64" rx="12" />
           <text x="436" y="452" textAnchor="end">MCP TOOL SERVERS</text>

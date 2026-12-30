@@ -7,8 +7,9 @@ from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Mount, Route
 
-from desk import config, db
-from desk.security import RequireKey
+from desk import config
+from desk.core.security import RequireKey
+from desk.storage import db
 
 
 def build(which: str):

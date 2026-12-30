@@ -37,10 +37,32 @@ New to this? Read [the course](https://yashprogrammer.github.io/support-resoluti
 | Data | PostgreSQL with pgvector; row-level security keeps the two shops apart |
 | Models | Claude on Amazon Bedrock, Titan embeddings, Bedrock Guardrails |
 | Web | React: customer chat, staff approval desk, live "behind the scenes" flow graph |
+| Help articles | Markdown files in [`knowledge/`](knowledge), kept in S3 on AWS |
 | Sign-in | Amazon Cognito, behind "Try as ..." buttons |
-| Payments | Stripe test mode, or pretend payments when no key is set |
+| Payments | Stripe test mode, or pretend payments when no key is set; refund status for customer and staff |
+| Email | Refund updates sent with Resend, through the notify MCP server |
 | Traces | Langfuse; logs and alarms in CloudWatch |
 | Infrastructure | Terraform: CloudFront, ECS Fargate, RDS, ElastiCache |
+
+## Where the code is
+
+```
+backend/src/desk/
+  api/           web API: sign-in, one router per area in routes/
+  worker/        queue loop (runner.py) and one handler per kind of job
+  agents/        support/ (the LangGraph graph, a module per node), refund/ (Google ADK), courier/
+  tools/         the MCP servers: orders/, help, tickets, notify, payments
+  domain/        the shop's rules, plain Python
+  storage/       PostgreSQL (db, schema, events, jobs, queries) and redisq/ (queue, locks, live, limits, cache)
+  llm/           Bedrock, and the pretend model for tests
+  integrations/  MCP client, A2A, Stripe, Resend
+  knowledge/     reads the Markdown articles and indexes them
+  core/          identity, input safety, tracing
+  seed/          demo shops and orders
+knowledge/       the help articles, one folder per shop
+infra/           Terraform: permanent/ (kept between demos) and demo/ (deleted each time)
+web/             React app
+```
 
 ## Rules the design follows
 
@@ -73,7 +95,7 @@ calls Amazon Bedrock with your AWS credentials and reads optional keys from `.en
 cd backend && uv run pytest -q
 ```
 
-24 tests play the journeys and the attacks: injected instructions, another customer's and another shop's orders,
+27 tests play the journeys and the attacks: injected instructions, another customer's and another shop's orders,
 calling payments without approval, the same message twice, Redis wiped, a worker killed mid-job.
 
 Release gate with real models (run `scripts/dev.py` first):
@@ -105,9 +127,10 @@ another time). The timer runs in AWS, so your computer can be off; an hourly ret
 uv run scripts/demo.py down
 ```
 
-`status` shows the address and the timer; `reset` puts the demo data back.
+`status` shows the address and the timer; `reset` puts the demo data back. After editing a file in `knowledge/`,
+`articles` uploads it to S3 and re-indexes, without touching orders or chats.
 
-Before the first `up`, to use Stripe test mode and Langfuse on AWS, save the keys from `.env` to Parameter Store:
+Before the first `up`, to use Stripe test mode, Resend and Langfuse on AWS, save the keys from `.env` to Parameter Store:
 
 ```bash
 uv run scripts/push_secrets.py
@@ -132,4 +155,5 @@ internet. Only the refunds agent can reach payments, and the courier has no path
 
 - One copy of each service (two workers), a single-zone database without backups: it is deleted after each demo.
 - The release gate is run by hand; CI runs the tests with the pretend model.
-- No real email or shipping labels are sent.
+- Email is sent for refunds only. Without a verified domain, Resend delivers to one inbox, so every mail goes to
+  `MAIL_TO`. No shipping labels are sent.

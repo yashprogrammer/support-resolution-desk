@@ -3,8 +3,9 @@ import uuid
 
 from mcp.server.mcpserver import Context
 
-from desk import db, security
-from desk.rules import Refused
+from desk.core import security
+from desk.domain.rules import Refused
+from desk.storage import db
 
 
 def caller(ctx: Context) -> security.Identity:

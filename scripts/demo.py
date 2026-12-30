@@ -9,6 +9,7 @@
     uv run scripts/demo.py down               # delete everything that costs money
     uv run scripts/demo.py status
     uv run scripts/demo.py reset              # fresh demo data, without redeploying
+    uv run scripts/demo.py articles           # after editing ./knowledge: upload to S3 and re-read
 """
 import argparse
 import base64
@@ -101,9 +102,12 @@ def have(*names: str) -> bool:
 
 def key_flags() -> dict:
     flags = {"have_stripe": have("stripe_secret_key"),
+             "have_resend": have("resend_api_key", "mail_to"),
              "have_langfuse": have("langfuse_public_key", "langfuse_secret_key", "langfuse_base_url")}
     if not flags["have_stripe"]:
         log("no Stripe key in Parameter Store: payments are pretend (run scripts/push_secrets.py, then `up` again)")
+    if not flags["have_resend"]:
+        log("no Resend key in Parameter Store: no refund emails (run scripts/push_secrets.py, then `up` again)")
     if not flags["have_langfuse"]:
         log("no Langfuse keys in Parameter Store: tracing is off")
     return {k: str(v).lower() for k, v in flags.items()}
@@ -136,6 +140,20 @@ def push_web(bucket: str, distribution: str) -> None:
                 "CacheControl": "no-cache" if key == "index.html" else "public,max-age=31536000,immutable"})
     boto3.client("cloudfront").create_invalidation(DistributionId=distribution, InvalidationBatch={
         "Paths": {"Quantity": 1, "Items": ["/*"]}, "CallerReference": str(time.time())})
+
+
+def push_knowledge(bucket: str) -> None:
+    """Make the bucket hold exactly the Markdown files in ./knowledge."""
+    s3 = boto3.client("s3", region_name=REGION)
+    files = {path.relative_to(ROOT / "knowledge").as_posix(): path for path in (ROOT / "knowledge").glob("*/*.md")}
+    if not files:
+        raise SystemExit("no help articles in ./knowledge")
+    for key, path in files.items():
+        s3.upload_file(str(path), bucket, key, ExtraArgs={"ContentType": "text/markdown; charset=utf-8"})
+    for found in s3.list_objects_v2(Bucket=bucket).get("Contents", []):
+        if found["Key"] not in files:
+            s3.delete_object(Bucket=bucket, Key=found["Key"])
+    log(f"{len(files)} help articles in s3://{bucket}")
 
 
 # ---------------------------------------------------------------- the timer
@@ -207,6 +225,7 @@ def up(args) -> None:
     set_timer(when, base)                          # set first: a half-finished `up` also gets cleaned away
     tag = push_image(base["repository_url"])
     push_web(base["web_bucket"], base["distribution_id"])
+    push_knowledge(base["knowledge_bucket"])
     terraform("demo", "apply", {"image_tag": tag, **key_flags()})
     permanent(outputs("demo"))                     # connect CloudFront to the new load balancer
     url = base["url"]
@@ -297,26 +316,37 @@ def status(_args) -> None:
         print("switches off: no timer set")
 
 
-def reset(_args) -> None:
-    """Run the seeding program once, inside the network, with the API's own image and settings."""
+def one_off(command: list[str], doing: str) -> None:
+    """Run one program once, inside the network, with the API's own image and settings."""
     ecs = boto3.client("ecs", region_name=REGION)
     service = ecs.describe_services(cluster="desk", services=["api"])["services"][0]
     task = ecs.run_task(cluster="desk", launchType="FARGATE", taskDefinition=service["taskDefinition"],
                         networkConfiguration=service["networkConfiguration"],
-                        overrides={"containerOverrides": [{"name": "api", "command": ["python", "-m", "desk.seed", "--reset"]}]})
+                        overrides={"containerOverrides": [{"name": "api", "command": command}]})
     arn = task["tasks"][0]["taskArn"]
-    log("seeding again (about a minute)")
+    log(f"{doing} (about a minute)")
     ecs.get_waiter("tasks_stopped").wait(cluster="desk", tasks=[arn])
     code = ecs.describe_tasks(cluster="desk", tasks=[arn])["tasks"][0]["containers"][0].get("exitCode")
     if code != 0:
-        raise SystemExit(f"seeding failed with exit code {code}: see the log group /desk/api")
+        raise SystemExit(f"{doing} failed with exit code {code}: see the log group /desk/api")
+
+
+def reset(_args) -> None:
+    push_knowledge(outputs("permanent")["knowledge_bucket"])
+    one_off(["python", "-m", "desk.seed", "--reset"], "seeding again")
     log("the demo data is fresh")
+
+
+def articles(_args) -> None:
+    push_knowledge(outputs("permanent")["knowledge_bucket"])
+    one_off(["python", "-m", "desk.knowledge"], "re-reading the help articles")
+    log("the help articles are up to date")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["up", "down", "status", "reset"])
+    parser.add_argument("command", choices=["up", "down", "status", "reset", "articles"])
     parser.add_argument("--hours", type=float, default=3)
     parser.add_argument("--until", help="HH:MM on this computer's clock")
     args = parser.parse_args()
-    {"up": up, "down": down, "status": status, "reset": reset}[args.command](args)
+    {"up": up, "down": down, "status": status, "reset": reset, "articles": articles}[args.command](args)

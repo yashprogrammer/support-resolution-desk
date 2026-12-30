@@ -4,6 +4,10 @@ variable "have_stripe" {
   type    = bool
   default = false
 }
+variable "have_resend" {
+  type    = bool
+  default = false
+}
 variable "have_langfuse" {
   type    = bool
   default = false

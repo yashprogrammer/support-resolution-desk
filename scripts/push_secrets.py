@@ -15,6 +15,7 @@ import boto3
 
 ENV = pathlib.Path(__file__).resolve().parents[1] / ".env"
 NAMES = ["STRIPE_SECRET_KEY", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"]
+OPTIONAL = ["RESEND_API_KEY", "MAIL_TO"]     # confirmation mails: skipped when empty
 
 
 def main() -> None:
@@ -32,10 +33,12 @@ def main() -> None:
         sys.exit("STRIPE_SECRET_KEY is not a test key. Nothing was sent.")
 
     ssm = boto3.client("ssm", region_name="us-east-1")
-    for name in NAMES:
+    for name in NAMES + [n for n in OPTIONAL if values.get(n)]:
         path = f"/support-desk/{name.lower()}"
         ssm.put_parameter(Name=path, Value=values[name], Type="SecureString", Overwrite=True)
         print("saved", path)
+    if not values.get("RESEND_API_KEY"):
+        print("RESEND_API_KEY is empty in .env: no mails yet. Add it and run this again.")
 
 
 if __name__ == "__main__":

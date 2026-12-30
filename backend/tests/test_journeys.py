@@ -1,6 +1,8 @@
 """The seven journeys, end to end."""
+import uuid
+
 import httpx
-from conftest import BASE, psql
+from conftest import BASE, ROOT, psql
 
 
 def row(sql):
@@ -98,5 +100,50 @@ def test_a_person_can_be_asked_for(leo, priya):
     assert priya.http.get("/api/staff/queue").json()["tickets"]
 
 
+def test_a_person_can_take_over_the_chat(maya, sam):
+    maya.say("I want to talk to a human")
+    ticket = next(t for t in sam.http.get("/api/staff/queue").json()["tickets"] if t["conversation_id"] == maya.chat)
+    url = f"/api/staff/tickets/{ticket['id']}"
+
+    assert maya.http.post(f"{url}/take").status_code == 403
+    assert sam.http.post(f"{url}/reply", json={"text": "Too early", "client_id": uuid.uuid4().hex}).status_code == 409
+    assert sam.http.post(f"{url}/take").status_code == 200
+    assert sam.http.post(f"{url}/take").status_code == 409
+    assert maya.http.get("/api/conversations/current").json()["id"] == maya.chat
+
+    sam.http.post(f"{url}/reply", json={"text": "Hi Maya, Sam here.", "client_id": uuid.uuid4().hex}).raise_for_status()
+    maya.wait(lambda e: e["type"] == "staff_message" and e["data"] == {"text": "Hi Maya, Sam here.", "by": "Sam"})
+
+    last = max(e["id"] for e in maya.events())
+    maya.http.post(f"/api/conversations/{maya.chat}/messages",
+                   json={"text": "Where is my order NW-1002?", "client_id": uuid.uuid4().hex}).raise_for_status()
+    maya.wait(lambda e: e["type"] == "done", after=last)
+    assert not [e for e in maya.events() if e["id"] > last and e["type"] == "assistant_message"]
+
+    assert sam.http.post(f"{url}/close").status_code == 200
+    assert not [t for t in sam.http.get("/api/staff/queue").json()["tickets"] if t["id"] == ticket["id"]]
+    assert "Dallas" in maya.say("Where is my order NW-1002?")
+
+
 def test_health(system):
     assert httpx.get(f"{BASE}/api/health").json()["ok"]
+
+
+def test_help_articles_come_from_markdown_files(system):
+    files = sorted(p.stem for p in (ROOT / "knowledge").glob("*/*.md"))
+    assert len(files) == 12
+    assert row("SELECT string_agg(id, ',' ORDER BY id) FROM articles") == ",".join(files)
+
+
+def test_a_paid_refund_is_emailed_and_shown(maya, sam):
+    maya.new_chat().say("NW-1006 is lost, I want a refund")
+    said = maya.confirm()
+    refund = row("SELECT id FROM refunds WHERE order_id='NW-1006'")
+    assert any("emailed you a confirmation" in s for s in said)          # waiting for a person is mailed
+    sam.http.post(f"/api/staff/refunds/{refund}", json={"approve": True}).raise_for_status()
+    maya.wait(lambda e: e["type"] == "assistant_message" and "has been refunded" in e["data"]["text"])
+    assert row(f"SELECT count(*) FROM notifications WHERE email_status='sent' AND email_id LIKE 'fake-desk-{refund}-%'") == "2"
+    order = next(o for o in maya.http.get("/api/orders").json()["orders"] if o["id"] == "NW-1006")
+    assert [(r["id"], r["status"], r["stripe_status"]) for r in order["refunds"]] == [(refund, "paid", "succeeded")]
+    queued = next(r for r in sam.http.get("/api/staff/queue").json()["refunds"] if r["id"] == refund)
+    assert queued["stripe_refund_id"] == f"re_fake_{refund}"

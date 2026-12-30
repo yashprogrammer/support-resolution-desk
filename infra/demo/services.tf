@@ -10,6 +10,10 @@ locals {
     LANGFUSE_SECRET_KEY = "${local.outside_keys}/langfuse_secret_key"
     LANGFUSE_BASE_URL   = "${local.outside_keys}/langfuse_base_url"
   } : {}
+  resend = var.have_resend ? {
+    RESEND_API_KEY = "${local.outside_keys}/resend_api_key"
+    MAIL_TO        = "${local.outside_keys}/mail_to"
+  } : {}
   database = { DATABASE_URL = aws_ssm_parameter.database_url.arn }
 
   common = { APP_ENV = "aws", AWS_REGION = var.region }
@@ -29,6 +33,7 @@ locals {
         REDIS_URL            = local.redis_url, AUTH_MODE = "cognito", PAYMENTS_MODE = var.have_stripe ? "stripe" : "fake"
         COGNITO_USER_POOL_ID = local.base.user_pool_id, COGNITO_CLIENT_ID = local.base.user_pool_client_id
         DEMO_PERSONAS        = join(",", local.base.demo_users)
+        KNOWLEDGE_BUCKET     = local.base.knowledge_bucket
       })
       secrets = merge(local.database, { DEMO_PASSWORD = local.base.demo_password_parameter })
     }
@@ -45,7 +50,7 @@ locals {
     tools = {
       command = ["python", "-m", "desk.tools.app", "tools"], port = 8201, count = 1, cpu = 512, memory = 1024, models = true
       env     = local.common
-      secrets = merge(local.database, { INTERNAL_SECRET = local.service_keys.internal_secret, TOOLS_KEY = local.service_keys.tools_key })
+      secrets = merge(local.database, local.resend, { INTERNAL_SECRET = local.service_keys.internal_secret, TOOLS_KEY = local.service_keys.tools_key })
     }
     payments = {
       command = ["python", "-m", "desk.tools.app", "payments"], port = 8202, count = 1, cpu = 256, memory = 512, models = false
@@ -141,6 +146,16 @@ resource "aws_iam_role_policy" "models" {
   }] })
 }
 
+# The API (and the one-off tasks that use its settings) reads the help articles when it fills the search table.
+resource "aws_iam_role_policy" "articles" {
+  name = "read-help-articles"
+  role = aws_iam_role.task["api"].id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [
+    { Effect = "Allow", Action = "s3:ListBucket", Resource = "arn:aws:s3:::${local.base.knowledge_bucket}" },
+    { Effect = "Allow", Action = "s3:GetObject", Resource = "arn:aws:s3:::${local.base.knowledge_bucket}/*" },
+  ] })
+}
+
 resource "aws_iam_role_policy" "guardrail" {
   name = "apply-guardrail"
   role = aws_iam_role.task["worker"].id
@@ -224,7 +239,7 @@ resource "aws_ecs_service" "s" {
     content { registry_arn = aws_service_discovery_service.s[each.key].arn }
   }
 
-  depends_on = [aws_lb_listener.http, aws_iam_role_policy.start_secrets, aws_iam_role_policy_attachment.start,
+  depends_on = [aws_lb_listener.http, aws_iam_role_policy.articles, aws_iam_role_policy.start_secrets, aws_iam_role_policy_attachment.start,
   aws_vpc_security_group_egress_rule.out, aws_route_table_association.public]
 }
 
